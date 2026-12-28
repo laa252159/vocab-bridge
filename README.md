@@ -187,6 +187,7 @@ saved, err := c.SaveCard(ctx, id, bridge.SaveCardRequest{
 ```bash
 go test ./...
 node --check vocab-bridge.js
+node --test script_test.js
 go vet ./...
 ```
 

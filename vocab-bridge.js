@@ -45,10 +45,13 @@
     activeOpts: null
   };
 
-  function extend(target, source) {
-    Object.keys(source || {}).forEach(function (key) {
-      if (source[key] !== undefined && source[key] !== null) target[key] = source[key];
-    });
+  function extend(target) {
+    for (var i = 1; i < arguments.length; i++) {
+      var source = arguments[i] || {};
+      Object.keys(source).forEach(function (key) {
+        if (source[key] !== undefined && source[key] !== null) target[key] = source[key];
+      });
+    }
     return target;
   }
 
