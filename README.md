@@ -47,7 +47,7 @@ require github.com/laa252159/vocab-bridge v0.1.0
 | Где | Переменная | По умолчанию | Назначение |
 |---|---|---|---|
 | сервис-источник | `VOCAB_BRIDGE_SECRET` | — | общий секрет (≥ 16 символов); пустое значение отключает функцию |
-| сервис-источник | `VOCABULARY_URL` | `https://vocabulary.starkuz.ru` | адрес vocabulary |
+| сервис-источник | `VOCABULARY_URL` | `https://vocab.starkuz.ru` | адрес vocabulary |
 | сервис-источник | `VOCAB_BRIDGE_DECK` | `unsorted` | имя колоды для новых карточек |
 | vocabulary | `VOCAB_BRIDGE_SECRET` | — | тот же секрет; включает внешний API |
 | vocabulary | `VOCAB_BRIDGE_ORIGINS` | `*` | разрешённые `Origin` браузера через запятую |
@@ -72,7 +72,7 @@ import (
 func registerVocabBridge(mux *http.ServeMux, storage *Store) {
     cfg := bridge.ServiceConfig{
         Enabled:       true,                             // например, при настроенном секрете
-        VocabularyURL: os.Getenv("VOCABULARY_URL"),      // "https://vocabulary.starkuz.ru"
+        VocabularyURL: os.Getenv("VOCABULARY_URL"),      // "https://vocab.starkuz.ru"
         UnsortedDeck:  os.Getenv("VOCAB_BRIDGE_DECK"),   // "unsorted"
         Secret:        os.Getenv("VOCAB_BRIDGE_SECRET"),
         Identity: func(r *http.Request) (bridge.Identity, bool) {
