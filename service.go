@@ -3,6 +3,7 @@ package bridge
 import (
 	"encoding/json"
 	"net/http"
+	"path"
 	"strings"
 	"time"
 )
@@ -29,12 +30,16 @@ type ServiceConfig struct {
 // пользователя, GET /vocab-bridge.js — браузерный скрипт.
 func (c ServiceConfig) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Обработчик монтируется на /vocab-bridge/, поэтому r.URL.Path
+		// содержит полный путь; берём последний сегмент, чтобы работало
+		// и при монтировании под другим префиксом.
+		route := "/" + path.Base(r.URL.Path)
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/config":
+		case r.Method == http.MethodGet && route == "/config":
 			c.writeJSON(w, http.StatusOK, c.WidgetConfig())
-		case r.Method == http.MethodGet && r.URL.Path == "/token":
+		case r.Method == http.MethodGet && route == "/token":
 			c.token(w, r)
-		case r.Method == http.MethodGet && r.URL.Path == "/vocab-bridge.js":
+		case r.Method == http.MethodGet && route == "/vocab-bridge.js":
 			w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-cache")
 			w.Header().Set("X-Content-Type-Options", "nosniff")

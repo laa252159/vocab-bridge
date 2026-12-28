@@ -111,6 +111,20 @@ func TestServiceHandler(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("гость должен получить 401, Got %d", rec.Code)
 	}
+
+	// При монтировании через ServeMux в URL остаётся полный префикс.
+	cfg.Identity = func(*http.Request) (Identity, bool) {
+		return Identity{Provider: "github", Subject: "7", Email: "a@b.com"}, true
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/vocab-bridge/", cfg.Handler())
+	for _, suffix := range []string{"config", "token", "vocab-bridge.js"} {
+		rec = httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/vocab-bridge/"+suffix, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /vocab-bridge/%s (mounted) -> %d: %s", suffix, rec.Code, rec.Body.String())
+		}
+	}
 }
 
 func TestClient(t *testing.T) {
