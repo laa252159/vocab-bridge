@@ -92,9 +92,10 @@
     style.id = "vb-styles";
     style.textContent = [
       ".vb-word { cursor: pointer; }",
-      // В keymemo прозрачная textarea лежит поверх текста: убираем у неё
-      // перехват мыши, иначе наведение и клик по словам не доходят до span.
-      ".vb-enabled .typing-input { pointer-events: none; }",
+      // В keymemo прозрачная textarea лежит поверх текста и является соседом
+      // контейнера слов, а не его потомком: убираем у неё перехват мыши,
+      // иначе наведение и клик по словам не доходят до span.
+      ".vb-enabled .typing-input, .vb-enabled ~ .typing-input { pointer-events: none; }",
       ".vb-enabled .ch.vb-word:hover { text-decoration: underline dashed var(--accent, #6c63ff); }",
       ".vb-menu { position: fixed; z-index: 10000; padding: 6px; border-radius: 10px;",
       "  border: 1px solid var(--border, #d6d9e3); background: var(--surface, #fff);",
@@ -387,6 +388,11 @@
     if (!container) return;
     var options = opts || {};
     container.classList.add("vb-enabled");
+    // В keymemo обёртка .typing-wrap содержит и слова, и прозрачную textarea:
+    // помечаем обёртку тоже, чтобы CSS отключил перехват мыши у поля ввода.
+    if (container.parentElement && container.parentElement.classList) {
+      container.parentElement.classList.add("vb-enabled");
+    }
     var lastWordId = "";
     function wordFrom(target) {
       var span = target && target.closest ? target.closest("[data-vocab-word]") : null;
