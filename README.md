@@ -40,15 +40,7 @@
 require github.com/laa252159/vocab-bridge v0.1.0
 ```
 
-Репозиторий приватный, поэтому в сборке (Docker/CI) нужен доступ к GitHub:
-
-```dockerfile
-ARG GITHUB_TOKEN
-RUN git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/" \
- && go mod download
-```
-
-и `GOPRIVATE=github.com/laa252159/*` в окружении сборки.
+Репозиторий публичный: дополнительные токены и `GOPRIVATE` для сборки не нужны.
 
 ### 2. Переменные окружения
 
