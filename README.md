@@ -1,6 +1,6 @@
 # vocab-bridge
 
-Переиспользуемый модуль для связи сервисов starkuz.ru с [vocabulary](https://github.com/laa252159/vocabulary): пользователь наводит или кликает по слову в набранном тексте, видит предложение добавить его в словарь, а форма сама находит это слово в карточках и в `skdict`, предлагает перевод, пример и озвучку Kokoro.
+Переиспользуемый модуль для связи сервисов starkuz.ru с [vocabulary](https://github.com/laa252159/vocabulary): пользователь наводит или кликает по слову в набранном тексте, видит предложение добавить его в словарь, а форма сама находит это слово в карточках и в `skdict`, предлагает перевод, пример (то предложение, из которого выбрали слово) и озвучку Kokoro.
 
 Референтная интеграция — [keymemo](https://github.com/laa252159/keymemo) (чекбокс «Работа со словарём»). Модуль не зависит от keymemo и подключается к любому сервису с OAuth-аккаунтом.
 
@@ -110,7 +110,8 @@ func registerVocabBridge(mux *http.ServeMux, storage *Store) {
       onPause: () => pauseTyping(),    // необязательно: приостановить набор
       onResume: () => resumeTyping(),  // необязательно: продолжить набор
       onDone: () => {},                // необязательно: после успешного сохранения
-      hoverDelay: 280                  // необязательно, мс
+      hoverDelay: 280,                 // необязательно, мс
+      getExample: () => target.textContent.trim() // необязательно: предложение из текста хоста
     });
     VocabBridge.markWordsSimple(document.getElementById("target"));
   } else {
@@ -127,8 +128,8 @@ func registerVocabBridge(mux *http.ServeMux, storage *Store) {
 | `enabled()` / `me()` / `config()` | состояние проверки, профиль vocabulary, конфигурация |
 | `markWords(container, spans)` | помечает слова в тексте, отрисованном по одному `<span>` на символ (как `#target` в keymemo): добавляет `class="vb-word"` и `data-vocab-word` каждому спану слова, не пересоздавая DOM |
 | `markWordsSimple(container)` | оборачивает слова обычного текста в `<span class="vb-word" data-vocab-word="...">` |
-| `attach(container, opts)` | наведение → выпадающее меню «Добавить «слово» в словарь»; клик по слову или пункту меню → пауза и форма |
-| `openForm(word, opts)` | открыть форму программно с подставленным словом |
+| `attach(container, opts)` | наведение → выпадающее меню «Добавить «слово» в словарь»; клик по слову или пункту меню → пауза и форма; пример по умолчанию — предложение из текста, где выбрали слово (`opts.getExample(anchor, word)` переопределяет его) |
+| `openForm(word, opts, example?)` | открыть форму программно с подставленным словом и примером |
 | `hideMenu()` | закрыть выпадающее меню |
 | `searchCards(q)` / `lookup(q)` / `saveCard(payload)` / `speak(text, voice?, button?)` | прямой доступ к тем же вызовам, если нужна своя форма |
 

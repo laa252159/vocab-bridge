@@ -9,7 +9,8 @@
  *     совпадение аккаунта через vocabulary /api/v1/bridge/me.
  *  2. VocabBridge.markWords() помечает слова в отображаемом тексте.
  *  3. VocabBridge.attach() вешает наведение и клик по слову: меню «Добавить
- *     в словарь» -> пауза набора -> форма.
+ *     в словарь» -> пауза набора -> форма; примером становится предложение
+ *     из набранного текста, в котором выбрали слово.
  *  4. В форме сначала ищутся карточки пользователя, затем статьи skdict;
  *     перевод и пример редактируются, транскрипция только для чтения,
  *     озвучка идёт через Kokoro vocabulary.
@@ -346,6 +347,70 @@
     if (state.dropdown) { state.dropdown.remove(); state.dropdown = null; }
   }
 
+  // sentenceFor извлекает предложение из отображаемого текста, в котором
+  // находится выбранное слово. В keymemo контейнер содержит одно текущее
+  // предложение, собранное из span по одному символу; в других сервисах
+  // ищем предложение по позиции якоря внутри общего текста.
+  function sentenceFor(anchor, word) {
+    var container = anchor && anchor.closest ? anchor.closest(".vb-enabled") : null;
+    if (!container && anchor) container = anchor.parentElement;
+    if (!container) return "";
+    function textOf(node) {
+      if (!node) return "";
+      if (node.nodeType === 3) return node.nodeValue || "";
+      var children = node.childNodes && node.childNodes.length ? node.childNodes : node.children;
+      if (children && children.length) {
+        var out = "";
+        for (var i = 0; i < children.length; i++) out += textOf(children[i]);
+        return out;
+      }
+      return node.textContent || "";
+    }
+    var full = String(textOf(container) || "");
+    var prefix = "";
+    var found = false;
+    function prefixUntil(node) {
+      if (found || !node) return;
+      if (node === anchor) { found = true; return; }
+      if (node.nodeType === 3) { prefix += node.nodeValue || ""; return; }
+      var children = node.childNodes && node.childNodes.length ? node.childNodes : node.children;
+      if (children && children.length) {
+        for (var i = 0; i < children.length; i++) {
+          prefixUntil(children[i]);
+          if (found) return;
+        }
+      } else {
+        prefix += node.textContent || "";
+      }
+    }
+    prefixUntil(container);
+    var anchorIndex = found ? prefix.length : lower(full).indexOf(lower(word));
+    var clean = full.replace(/\s+/g, " ").trim();
+    if (!clean) return "";
+    var fallback = "";
+    var re = /[^.!?…]+[.!?…]*/g;
+    var m;
+    while ((m = re.exec(full))) {
+      var sentence = m[0].replace(/\s+/g, " ").trim();
+      if (!sentence) continue;
+      if (anchorIndex >= m.index && anchorIndex <= m.index + m[0].length) {
+        return sentence.slice(0, 600);
+      }
+      if (!fallback && lower(sentence).indexOf(lower(word)) >= 0) fallback = sentence;
+    }
+    return (fallback || clean).slice(0, 600);
+  }
+
+  // Пример для карточки берём из предложения, из которого пользователь выбрал
+  // слово. Хост может передать точный текст через opts.getExample.
+  function exampleFor(anchor, word, opts) {
+    if (opts && typeof opts.getExample === "function") {
+      var provided = opts.getExample(anchor, word);
+      if (provided) return String(provided).replace(/\s+/g, " ").trim().slice(0, 600);
+    }
+    return sentenceFor(anchor, word);
+  }
+
   function showMenu(anchor, word, opts) {
     hideMenu();
     var menu = el("div", "vb-menu");
@@ -353,7 +418,7 @@
     btn.type = "button";
     btn.addEventListener("click", function () {
       hideMenu();
-      startWord(word, opts);
+      startWord(word, opts, exampleFor(anchor, word, opts));
     });
     menu.appendChild(btn);
     document.body.appendChild(menu);
@@ -374,16 +439,18 @@
     state.hideTimer = setTimeout(hideMenu, 3500);
   }
 
-  function startWord(word, opts) {
+  function startWord(word, opts, initialExample) {
     if (!ready()) return;
     var clean = String(word || "").trim();
     if (!clean) return;
     if (opts && opts.onPause) opts.onPause();
-    openForm(clean, extend({}, opts, { paused: true }));
+    openForm(clean, extend({}, opts, { paused: true }), initialExample);
   }
 
   // attach подключает наведение и клик по словам внутри container.
-  // opts: { onPause, onResume, onDone, hoverDelay }
+  // opts: { onPause, onResume, onDone, hoverDelay, getExample }
+  // getExample(anchor, word) может вернуть точный текст предложения из текста
+  // хоста; иначе предложение извлекается из DOM контейнера.
   function attach(container, opts) {
     if (!container) return;
     var options = opts || {};
@@ -433,11 +500,11 @@
       event.preventDefault();
       event.stopPropagation();
       hideMenu();
-      startWord(found.word, options);
+      startWord(found.word, options, exampleFor(found.node, found.word, options));
     });
   }
 
-  function openForm(initialWord, opts) {
+  function openForm(initialWord, opts, initialExample) {
     if (!ready()) return;
     var options = extend({}, opts || {});
     hideMenu();
@@ -477,8 +544,12 @@
 
     form.appendChild(el("label", "", "Пример употребления (можно редактировать)"));
     var example = el("textarea");
-    example.rows = 2;
+    example.rows = 3;
     example.setAttribute("aria-label", "Пример употребления");
+    // По умолчанию пример — предложение из набранного текста, где выбрали слово.
+    var sourceExample = initialExample === undefined ? exampleFor(null, initialWord, options) : initialExample;
+    var autoExample = String(sourceExample || "").replace(/\s+/g, " ").trim().slice(0, 600);
+    example.value = autoExample;
     form.appendChild(example);
 
     var hitsBox = el("div", "vb-section");
@@ -593,7 +664,7 @@
         // Привязка к редактируемой карточке (cardId/replaceWord) сохраняется,
         // чтобы при сохранении заменить слово, а не создать дубликат.
         translation.value = "";
-        example.value = "";
+        example.value = autoExample;
         editing.transcription = "";
         editing.definition = "";
         editing.partOfSpeech = "";
@@ -616,7 +687,7 @@
           addHitButton("card", exact.translation || exact.definition || exact.word,
             "Карточка · уровень " + (exact.mastery || 0) + "/5", exact.word, function () {
               translation.value = exact.translation || "";
-              example.value = exact.example || "";
+              if (exact.example && !example.value.trim()) example.value = exact.example;
             }, exact.word);
         }
         (found.cards || []).forEach(function (card) {
